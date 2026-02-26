@@ -1,16 +1,17 @@
+
 package com.example.beautyconnectapi.service.impl;
 
-import com.example.beautyconnectapi.config.mapper.DisponibilidadMapper;
 import com.example.beautyconnectapi.config.mapper.ProfesionalServicioMapper;
+import com.example.beautyconnectapi.exception.BusinessConflictException;
 import com.example.beautyconnectapi.exception.ResourceNotFoundException;
 import com.example.beautyconnectapi.model.dto.ProfesionalServicio.ProfesionalServicioDTO;
 import com.example.beautyconnectapi.model.dto.ProfesionalServicio.ProfesionalServicioResponseDTO;
-import com.example.beautyconnectapi.model.entity.ProfesionalServicio;
+import com.example.beautyconnectapi.model.entity.*;
+import com.example.beautyconnectapi.repository.CentroDeEsteticaRepository;
 import com.example.beautyconnectapi.repository.ProfesionalRepository;
 import com.example.beautyconnectapi.repository.ProfesionalServicioRepository;
 import com.example.beautyconnectapi.repository.ServicioRepository;
 import com.example.beautyconnectapi.service.ProfesionalServicioService;
-import jakarta.persistence.EntityNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,126 +22,111 @@ import java.util.stream.Collectors;
 public class ProfesionalServicioServiceImpl implements ProfesionalServicioService {
     private final ProfesionalServicioRepository profesionalServicioRepository;
     private final ProfesionalServicioMapper profesionalServicioMapper;
-    private final DisponibilidadMapper disponibilidadMapper;
     private final ProfesionalRepository profesionalRepository;
     private final ServicioRepository servicioRepository;
+    private final CentroDeEsteticaRepository centroDeEsteticaRepository;
 
-    public ProfesionalServicioServiceImpl(ProfesionalServicioRepository profesionalServicioRepository,
-                                          ProfesionalServicioMapper profesionalServicioMapper,
-                                          DisponibilidadMapper disponibilidadMapper,
-                                          ProfesionalRepository profesionalRepository,
-                                          ServicioRepository servicioRepository){
+    public ProfesionalServicioServiceImpl(ProfesionalServicioRepository profesionalServicioRepository, ProfesionalServicioMapper profesionalServicioMapper, ProfesionalRepository profesionalRepository, ServicioRepository servicioRepository, CentroDeEsteticaRepository centroDeEsteticaRepository) {
         this.profesionalServicioRepository = profesionalServicioRepository;
         this.profesionalServicioMapper = profesionalServicioMapper;
-        this.disponibilidadMapper = disponibilidadMapper;
         this.profesionalRepository = profesionalRepository;
         this.servicioRepository = servicioRepository;
+        this.centroDeEsteticaRepository = centroDeEsteticaRepository;
     }
 
     @Override
-    public ProfesionalServicioResponseDTO saveProfServicio(ProfesionalServicioDTO profesionalServicioDto){
-        ProfesionalServicio profesionalServicio = profesionalServicioMapper.toEntity(profesionalServicioDto);
+    @Transactional
+    public ProfesionalServicioResponseDTO saveProfServicio(ProfesionalServicioDTO dto, String uid) {
+        CentroDeEstetica centro = centroDeEsteticaRepository.findByPrestadorDeServicioUsuarioUid(uid)
+                .orElseThrow(() -> new ResourceNotFoundException("No se encontró un centro de estética para el usuario actual."));
 
-        profesionalServicio.setProfesional(profesionalRepository.findById(profesionalServicioDto.getProfesionalId())
-                .orElseThrow(()  -> new ResourceNotFoundException("Profesional", profesionalServicioDto.getProfesionalId())));
+        Profesional profesional = profesionalRepository.findById(dto.getProfesionalId())
+                .orElseThrow(() -> new ResourceNotFoundException("Profesional", dto.getProfesionalId()));
 
-        profesionalServicio.setServicio(servicioRepository.findById(profesionalServicioDto.getServicioId())
-                .orElseThrow(()  -> new ResourceNotFoundException("Servicio", profesionalServicioDto.getServicioId())));
+        Servicio servicio = servicioRepository.findById(dto.getServicioId())
+                .orElseThrow(() -> new ResourceNotFoundException("Servicio", dto.getServicioId()));
 
-        profesionalServicioRepository.save(profesionalServicio);
-        return profesionalServicioMapper.toResponseDTO(profesionalServicio);
-    }
-
-    @Override
-    public ProfesionalServicioResponseDTO getProfServicoById(Long id){
-        ProfesionalServicio profesionalServicio = profesionalServicioRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("ProfesionalServicio", id));
-        return profesionalServicioMapper.toResponseDTO(profesionalServicio);
-    }
-
-    @Override
-    public ProfesionalServicioResponseDTO updateProfServicio(Long id, ProfesionalServicioDTO profesionalServicioDto){
-        ProfesionalServicio profesionalServicio = profesionalServicioRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("ProfesionalServicio", id));
-
-        if (!profesionalServicio.getDuracion().equals(profesionalServicioDto.getDuracion())){
-            profesionalServicio.setDuracion(profesionalServicioDto.getDuracion());
+        if (!profesional.getCentroDeEstetica().getId().equals(centro.getId()) || !servicio.getCentroDeEstetica().getId().equals(centro.getId())) {
+            throw new BusinessConflictException("El profesional o el servicio no pertenecen al centro de estética del usuario.");
         }
 
-        profesionalServicioRepository.save(profesionalServicio);
-        return profesionalServicioMapper.toResponseDTO(profesionalServicio);
+        ProfesionalServicio profesionalServicio = profesionalServicioMapper.toEntity(dto);
+        profesionalServicio.setProfesional(profesional);
+        profesionalServicio.setServicio(servicio);
+        profesionalServicio.setActive(true);
+
+        ProfesionalServicio saved = profesionalServicioRepository.save(profesionalServicio);
+        return profesionalServicioMapper.toResponseDTO(saved);
     }
 
     @Override
-    public ProfesionalServicioResponseDTO cambiarEstado(Long id){
+    @Transactional
+    public ProfesionalServicioResponseDTO updateProfServicio(Long id, ProfesionalServicioDTO dto, String uid) {
         ProfesionalServicio profesionalServicio = profesionalServicioRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("ProfesionalServicio", id));
+
+        validateOwnership(profesionalServicio, uid);
+
+        if (dto.getDuracion() != null) {
+            profesionalServicio.setDuracion(dto.getDuracion());
+        }
+
+        ProfesionalServicio updated = profesionalServicioRepository.save(profesionalServicio);
+        return profesionalServicioMapper.toResponseDTO(updated);
+    }
+
+    @Override
+    @Transactional
+    public ProfesionalServicioResponseDTO cambiarEstado(Long id, String uid) {
+        ProfesionalServicio profesionalServicio = profesionalServicioRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("ProfesionalServicio", id));
+
+        validateOwnership(profesionalServicio, uid);
+
         profesionalServicio.setActive(!profesionalServicio.getActive());
-        profesionalServicioRepository.save(profesionalServicio);
-        return profesionalServicioMapper.toResponseDTO(profesionalServicio);
+        ProfesionalServicio updated = profesionalServicioRepository.save(profesionalServicio);
+        return profesionalServicioMapper.toResponseDTO(updated);
     }
-
-   /* @Override
-    @Transactional(readOnly = true)
-    public ProfesionalServicioResponseDTO getFechasDisponibles(Long profId, Long servicioId){
-        ProfesionalServicio profesionalServicio = profesionalServicioRepository.findByProfesional_IdAndServicio_Id(profId, servicioId)
-                .orElseThrow(() -> new RuntimeException("Profesional no encontrado"));
-        return profesionalServicioMapper.toResponseDTO(profesionalServicio);
-    }*/
-
-    @Override
-    public ProfesionalServicioResponseDTO getByProfesionalAndServicio(Long profesionalId, Long servicioId) {
-        ProfesionalServicio profesionalServicio = profesionalServicioRepository.findByProfesional_IdAndServicio_Id(profesionalId, servicioId)
-                .orElseThrow(() -> new ResourceNotFoundException("Profesional servicio no encontrado", profesionalId));
-        return profesionalServicioMapper.toResponseDTO(profesionalServicio);
-    }
-
 
     @Override
     @Transactional(readOnly = true)
-    public List<ProfesionalServicioResponseDTO> getAllByServicioId(Long servicioId){
-        return profesionalServicioRepository.findByServicio_Id(servicioId)
-                .stream()
+    public List<ProfesionalServicioResponseDTO> getAllByServicioId(Long servicioId) {
+        return profesionalServicioRepository.findByServicio_Id(servicioId).stream()
                 .map(profesionalServicioMapper::toResponseDTO)
-                .toList();
+                .collect(Collectors.toList());
     }
 
-  /*  @Override
-    @Transactional
-    public ProfesionalServicioResponseDTO update (Long profId){
-        Profesional profesional = profesionalRepository.findById(profId) .orElseThrow(() -> new RuntimeException("Profesional no encontrado"));
-        return null;
+    @Override
+    @Transactional(readOnly = true)
+    public List<ProfesionalServicioResponseDTO> getByProfesional(Long profId) {
+        return profesionalServicioRepository.findByProfesional_Id(profId).stream()
+                .map(profesionalServicioMapper::toResponseDTO)
+                .collect(Collectors.toList());
     }
 
     @Override
     @Transactional
-    public ProfesionalServicioResponseDTO asignarServicio(Long profId , Long servicioId){
-        Profesional profesional = profesionalRepository.findById(profId) .orElseThrow(() -> new RuntimeException("Profesional no encontrado"));
-        Servicio servicio = servicioRepository.findById(servicioId).orElseThrow(() -> new RuntimeException("Servicio no encontrado"));
-        profesional
-    }*/
-
-    @Override
-    @Transactional
-    public  List<ProfesionalServicioResponseDTO> getByProfesional(Long profId){
-      return  profesionalServicioRepository.findByProfesional_Id(profId).stream()
-              .map(profesionalServicioMapper::toResponseDTO)
-              .toList();
-    }
-    @Override
-    @Transactional
-    public void eliminar(Long id) {
+    public void eliminar(Long id, String uid) {
         ProfesionalServicio profesionalServicio = profesionalServicioRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("ProfesionalServicio", id));
+
+        validateOwnership(profesionalServicio, uid);
 
         profesionalServicioRepository.delete(profesionalServicio);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<ProfesionalServicioResponseDTO> getAll() {
-        return profesionalServicioRepository.findAll().stream()
+    public List<ProfesionalServicioResponseDTO> listarPorUid(String uid) {
+        return profesionalServicioRepository.findByProfesional_CentroDeEstetica_PrestadorDeServicio_Usuario_Uid(uid).stream()
                 .map(profesionalServicioMapper::toResponseDTO)
                 .collect(Collectors.toList());
+    }
+
+    private void validateOwnership(ProfesionalServicio profesionalServicio, String uid) {
+        String ownerUid = profesionalServicio.getProfesional().getCentroDeEstetica().getPrestadorDeServicio().getUsuario().getUid();
+        if (!ownerUid.equals(uid)) {
+            throw new BusinessConflictException("No tiene permisos para realizar esta acción sobre esta asignación.");
+        }
     }
 }

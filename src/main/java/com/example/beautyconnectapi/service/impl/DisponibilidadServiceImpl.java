@@ -1,69 +1,105 @@
+
 package com.example.beautyconnectapi.service.impl;
 
 import com.example.beautyconnectapi.config.mapper.DisponibilidadMapper;
+import com.example.beautyconnectapi.exception.BusinessConflictException;
 import com.example.beautyconnectapi.exception.ResourceNotFoundException;
 import com.example.beautyconnectapi.model.dto.disponibilidad.DisponibilidadDTO;
 import com.example.beautyconnectapi.model.dto.disponibilidad.DisponibilidadResponseDTO;
 import com.example.beautyconnectapi.model.entity.Disponibilidad;
+import com.example.beautyconnectapi.model.entity.ProfesionalServicio;
 import com.example.beautyconnectapi.repository.DisponibilidadRepository;
+import com.example.beautyconnectapi.repository.ProfesionalServicioRepository;
 import com.example.beautyconnectapi.service.DisponibilidadService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 public class DisponibilidadServiceImpl implements DisponibilidadService {
     private final DisponibilidadRepository disponibilidadRepository;
     private final DisponibilidadMapper disponibilidadMapper;
+    private final ProfesionalServicioRepository profesionalServicioRepository;
 
-    public DisponibilidadServiceImpl(DisponibilidadRepository disponibilidadRepository, DisponibilidadMapper disponibilidadMapper) {
+    public DisponibilidadServiceImpl(DisponibilidadRepository disponibilidadRepository, DisponibilidadMapper disponibilidadMapper, ProfesionalServicioRepository profesionalServicioRepository) {
         this.disponibilidadRepository = disponibilidadRepository;
         this.disponibilidadMapper = disponibilidadMapper;
+        this.profesionalServicioRepository = profesionalServicioRepository;
     }
 
     @Override
     @Transactional
-    public DisponibilidadResponseDTO saveDisponibilidad(DisponibilidadDTO disponibilidadDto){
+    public DisponibilidadResponseDTO saveDisponibilidad(DisponibilidadDTO disponibilidadDto, String uid) {
+        ProfesionalServicio profesionalServicio = profesionalServicioRepository.findById(disponibilidadDto.getProfesionalServicioId())
+                .orElseThrow(() -> new ResourceNotFoundException("ProfesionalServicio", disponibilidadDto.getProfesionalServicioId()));
+
+        validateOwnership(profesionalServicio, uid);
+
         Disponibilidad disponibilidad = disponibilidadMapper.toEntity(disponibilidadDto);
-        disponibilidadRepository.save(disponibilidad);
-        return disponibilidadMapper.toResponseDTO(disponibilidad);
+        disponibilidad.setProfesionalServicio(profesionalServicio);
+        disponibilidad.setActive(true);
+
+        Disponibilidad saved = disponibilidadRepository.save(disponibilidad);
+        return disponibilidadMapper.toResponseDTO(saved);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public DisponibilidadResponseDTO getDisponibilidadById(Long disponibilidadId){
+    public DisponibilidadResponseDTO getDisponibilidadById(Long disponibilidadId) {
         Disponibilidad disponibilidad = disponibilidadRepository.findById(disponibilidadId)
                 .orElseThrow(() -> new ResourceNotFoundException("Disponibilidad", disponibilidadId));
-
         return disponibilidadMapper.toResponseDTO(disponibilidad);
     }
 
     @Override
     @Transactional
-    public DisponibilidadResponseDTO updateDisponibilidad(Long disponibilidadId, DisponibilidadDTO disponibilidadDto){
+    public DisponibilidadResponseDTO updateDisponibilidad(Long disponibilidadId, DisponibilidadDTO disponibilidadDto, String uid) {
         Disponibilidad disponibilidad = disponibilidadRepository.findById(disponibilidadId)
                 .orElseThrow(() -> new ResourceNotFoundException("Disponibilidad", disponibilidadId));
 
-        if(!disponibilidad.getFecha().equals(disponibilidadDto.getFecha())){
+        validateOwnership(disponibilidad.getProfesionalServicio(), uid);
+
+        if (disponibilidadDto.getFecha() != null) {
             disponibilidad.setFecha(disponibilidadDto.getFecha());
         }
-        if(!disponibilidad.getHoraInicio().equals(disponibilidadDto.getHoraInicio())){
+        if (disponibilidadDto.getHoraInicio() != null) {
             disponibilidad.setHoraInicio(disponibilidadDto.getHoraInicio());
         }
-        if(!disponibilidad.getHoraFinalizacion().equals(disponibilidadDto.getHoraFinalizacion())){
+        if (disponibilidadDto.getHoraFinalizacion() != null) {
             disponibilidad.setHoraFinalizacion(disponibilidadDto.getHoraFinalizacion());
         }
-        disponibilidadRepository.save(disponibilidad);
-        return disponibilidadMapper.toResponseDTO(disponibilidad);
+
+        Disponibilidad updated = disponibilidadRepository.save(disponibilidad);
+        return disponibilidadMapper.toResponseDTO(updated);
     }
 
     @Override
     @Transactional
-    public DisponibilidadResponseDTO deleteDisponibilidad(Long disponibilidadId){
+    public void deleteDisponibilidad(Long disponibilidadId, String uid) {
         Disponibilidad disponibilidad = disponibilidadRepository.findById(disponibilidadId)
                 .orElseThrow(() -> new ResourceNotFoundException("Disponibilidad", disponibilidadId));
 
-        disponibilidad.setActive(false);
+        validateOwnership(disponibilidad.getProfesionalServicio(), uid);
+
+        disponibilidad.setActive(false); // Soft delete
         disponibilidadRepository.save(disponibilidad);
-        return disponibilidadMapper.toResponseDTO(disponibilidad);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<DisponibilidadResponseDTO> getDisponibilidadesPorProfesional(Long profesionalId) {
+        List<Disponibilidad> disponibilidades = disponibilidadRepository.findByProfesionalServicio_Profesional_Id(profesionalId);
+        return disponibilidades.stream()
+                .map(disponibilidadMapper::toResponseDTO)
+                .collect(Collectors.toList());
+    }
+
+    private void validateOwnership(ProfesionalServicio profesionalServicio, String uid) {
+        String ownerUid = profesionalServicio.getProfesional().getCentroDeEstetica().getPrestadorDeServicio().getUsuario().getUid();
+        if (!ownerUid.equals(uid)) {
+            throw new BusinessConflictException("No tiene permisos para gestionar la disponibilidad de este profesional.");
+        }
     }
 }

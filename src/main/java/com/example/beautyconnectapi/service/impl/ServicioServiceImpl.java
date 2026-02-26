@@ -1,6 +1,8 @@
+
 package com.example.beautyconnectapi.service.impl;
 
 import com.example.beautyconnectapi.config.mapper.ServicioMapper;
+import com.example.beautyconnectapi.exception.BusinessConflictException;
 import com.example.beautyconnectapi.exception.ResourceNotFoundException;
 import com.example.beautyconnectapi.model.dto.servicio.ServicioDTO;
 import com.example.beautyconnectapi.model.dto.servicio.ServicioResponseDTO;
@@ -12,7 +14,6 @@ import com.example.beautyconnectapi.service.ServicioService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -22,8 +23,7 @@ public class ServicioServiceImpl implements ServicioService {
     private final ServicioMapper servicioMapper;
     private final CentroDeEsteticaRepository centroDeEsteticaRepository;
 
-    public ServicioServiceImpl(ServicioRepository servicioRepository, ServicioMapper servicioMapper,
-                               CentroDeEsteticaRepository centroDeEsteticaRepository) {
+    public ServicioServiceImpl(ServicioRepository servicioRepository, ServicioMapper servicioMapper, CentroDeEsteticaRepository centroDeEsteticaRepository) {
         this.servicioRepository = servicioRepository;
         this.servicioMapper = servicioMapper;
         this.centroDeEsteticaRepository = centroDeEsteticaRepository;
@@ -31,10 +31,16 @@ public class ServicioServiceImpl implements ServicioService {
 
     @Override
     @Transactional
-    public ServicioResponseDTO saveServicio(ServicioDTO servicioDto){
-        Servicio servicio = servicioMapper.toEntity(servicioDto);
-        servicioRepository.save(servicio);
-        return servicioMapper.toResponseDTO(servicio);
+    public ServicioResponseDTO crear(ServicioDTO dto, String uid) {
+        CentroDeEstetica centroDeEstetica = centroDeEsteticaRepository.findByPrestadorDeServicioUsuarioUid(uid)
+                .orElseThrow(() -> new ResourceNotFoundException("No se encontró un centro de estética para el usuario actual."));
+
+        Servicio servicio = servicioMapper.toEntity(dto);
+        servicio.setCentroDeEstetica(centroDeEstetica);
+        servicio.setActive(true); // Services are active by default
+
+        Servicio saved = servicioRepository.save(servicio);
+        return servicioMapper.toResponseDTO(saved);
     }
 
     @Override
@@ -48,7 +54,7 @@ public class ServicioServiceImpl implements ServicioService {
 
     @Override
     @Transactional(readOnly = true)
-    public ServicioResponseDTO getServicioById(Long servicioId){
+    public ServicioResponseDTO getServicioById(Long servicioId) {
         Servicio servicio = servicioRepository.findById(servicioId)
                 .orElseThrow(() -> new ResourceNotFoundException("Servicio", servicioId));
         return servicioMapper.toResponseDTO(servicio);
@@ -56,40 +62,47 @@ public class ServicioServiceImpl implements ServicioService {
 
     @Override
     @Transactional
-    public ServicioResponseDTO updateServicio(Long servicioId, ServicioDTO servicioDto){
+    public ServicioResponseDTO updateServicio(Long servicioId, ServicioDTO servicioDto, String uid) {
         Servicio servicio = servicioRepository.findById(servicioId)
                 .orElseThrow(() -> new ResourceNotFoundException("Servicio", servicioId));
 
-        if (!servicio.getPrecio().equals(servicioDto.getPrecio())){
+        validateOwnership(servicio, uid);
+
+        if (servicioDto.getPrecio() != null) {
             servicio.setPrecio(servicioDto.getPrecio());
         }
-
-        if (!servicio.getTipoDeServicio().equals(servicioDto.getTipoDeServicio())){
+        if (servicioDto.getTipoDeServicio() != null && !servicioDto.getTipoDeServicio().isBlank()) {
             servicio.setTipoDeServicio(servicioDto.getTipoDeServicio());
         }
-        if(!servicio.getDescripcion().equals(servicioDto.getDescripcion())){
+        if (servicioDto.getDescripcion() != null && !servicioDto.getDescripcion().isBlank()) {
             servicio.setDescripcion(servicioDto.getDescripcion());
         }
-        if(!servicio.getTitulo().equals(servicioDto.getTitulo())){
+        if (servicioDto.getTitulo() != null && !servicioDto.getTitulo().isBlank()) {
             servicio.setTitulo(servicioDto.getTitulo());
         }
-        servicioRepository.save(servicio);
-        return servicioMapper.toResponseDTO(servicio);
+
+        Servicio updatedServicio = servicioRepository.save(servicio);
+        return servicioMapper.toResponseDTO(updatedServicio);
     }
 
     @Override
     @Transactional
-    public ServicioResponseDTO deleteServicio(Long servicioId){
+    public void deleteServicio(Long servicioId, String uid) {
         Servicio servicio = servicioRepository.findById(servicioId)
                 .orElseThrow(() -> new ResourceNotFoundException("Servicio", servicioId));
-        servicio.setActive(!servicio.getActive());
+
+        validateOwnership(servicio, uid);
+
+        servicio.setActive(!servicio.getActive()); // Soft delete
         servicioRepository.save(servicio);
-        return servicioMapper.toResponseDTO(servicio);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<ServicioResponseDTO> obtenerServiciosPorCentroId(Long centroDeEsteticaId) {
+        if (!centroDeEsteticaRepository.existsById(centroDeEsteticaId)) {
+            throw new ResourceNotFoundException("CentroDeEstetica", centroDeEsteticaId);
+        }
         List<Servicio> servicios = servicioRepository.getByCentroDeEsteticaId(centroDeEsteticaId);
         return servicios.stream()
                 .map(servicioMapper::toResponseDTO)
@@ -99,27 +112,16 @@ public class ServicioServiceImpl implements ServicioService {
     @Override
     @Transactional(readOnly = true)
     public List<ServicioResponseDTO> listarPorUid(String uid) {
-
-        Iterable<Servicio> servicios = servicioRepository
-                .findByCentroDeEstetica_PrestadorDeServicio_Usuario_Uid(uid);
-
-        List<ServicioResponseDTO> result = new ArrayList<>();
-        for (Servicio s : servicios) {
-            result.add(servicioMapper.toResponseDTO(s));
-        }
-        return result;
+        List<Servicio> servicios = servicioRepository.findByCentroDeEsteticaPrestadorDeServicioUsuarioUid(uid);
+        return servicios.stream()
+                .map(servicioMapper::toResponseDTO)
+                .collect(Collectors.toList());
     }
 
-    @Override
-    @Transactional
-    public ServicioResponseDTO crear(ServicioDTO dto) {
-        Servicio entity = servicioMapper.toEntity(dto);
-
-
-        CentroDeEstetica centroRef = centroDeEsteticaRepository.getReferenceById(dto.getCentroDeEsteticaId());
-        entity.setCentroDeEstetica(centroRef);
-
-        Servicio saved = servicioRepository.save(entity);
-        return servicioMapper.toResponseDTO(saved);
+    private void validateOwnership(Servicio servicio, String uid) {
+        String ownerUid = servicio.getCentroDeEstetica().getPrestadorDeServicio().getUsuario().getUid();
+        if (!ownerUid.equals(uid)) {
+            throw new BusinessConflictException("No tiene permisos para realizar esta acción sobre este servicio.");
+        }
     }
 }

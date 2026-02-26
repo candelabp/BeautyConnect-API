@@ -1,74 +1,68 @@
+
 package com.example.beautyconnectapi.controller;
 
 import com.example.beautyconnectapi.model.dto.ProfesionalServicio.ProfesionalServicioDTO;
 import com.example.beautyconnectapi.model.dto.ProfesionalServicio.ProfesionalServicioResponseDTO;
 import com.example.beautyconnectapi.service.ProfesionalServicioService;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/prof-servicios")
+@RequestMapping("/api/profesional-servicios") // Renamed for consistency
+@RequiredArgsConstructor
 public class ProfesionalServicioController {
 
     private final ProfesionalServicioService profesionalServicioService;
 
-    public ProfesionalServicioController(ProfesionalServicioService profesionalServicioService) {
-        this.profesionalServicioService = profesionalServicioService;
-    }
-
     @PostMapping
-    public ProfesionalServicioResponseDTO createProfesionalServicio(@Valid @RequestBody ProfesionalServicioDTO profesionalServicioDTO) {
-        return profesionalServicioService.saveProfServicio(profesionalServicioDTO);
+    public ResponseEntity<ProfesionalServicioResponseDTO> createProfesionalServicio(@Valid @RequestBody ProfesionalServicioDTO profesionalServicioDTO) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String uid = authentication.getName();
+        return ResponseEntity.ok(profesionalServicioService.saveProfServicio(profesionalServicioDTO, uid));
     }
 
-    @GetMapping("/getProfServicio/{id}")
-    public List<ProfesionalServicioResponseDTO> getProfServicio(@PathVariable Long id) {
-        return profesionalServicioService.getAllByServicioId(id);
+    @GetMapping("/by-servicio/{servicioId}")
+    public ResponseEntity<List<ProfesionalServicioResponseDTO>> getByServicioId(@PathVariable Long servicioId) {
+        return ResponseEntity.ok(profesionalServicioService.getAllByServicioId(servicioId));
     }
 
-   /* @GetMapping("/disponibles/prof/{profId}/servicio/{servicioId}")
-    public ProfesionalServicioResponseDTO getByProfServicio(@PathVariable Long profId, @PathVariable Long servicioId){
-        return profesionalServicioService.getFechasDisponibles(profId, servicioId);
-    }*/
-
-    @PatchMapping ("/cambiarEstado/{id}")
-    public ProfesionalServicioResponseDTO cambiarEstado(@PathVariable Long id){
-        return profesionalServicioService.cambiarEstado(id);
+    @GetMapping("/by-profesional/{profesionalId}")
+    public ResponseEntity<List<ProfesionalServicioResponseDTO>> getByProfesionalId(@PathVariable Long profesionalId){
+        return ResponseEntity.ok(profesionalServicioService.getByProfesional(profesionalId));
     }
 
-    @GetMapping("/getProfServicio")
-    public List<ProfesionalServicioResponseDTO> getByProfesional(Long profId){
-        return profesionalServicioService.getByProfesional(profId);
+    @PutMapping("/{id}")
+    public ResponseEntity<ProfesionalServicioResponseDTO> updateProfServicio (@PathVariable Long id, @RequestBody ProfesionalServicioDTO profesionalServicioDTO){
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String uid = authentication.getName();
+        return ResponseEntity.ok(profesionalServicioService.updateProfServicio(id, profesionalServicioDTO, uid));
     }
 
-    @GetMapping("/{profId}/servicios/{servicioId}")
-    public  ProfesionalServicioResponseDTO getByProfesionalAndServicio(
-            @PathVariable Long profId,
-            @PathVariable Long servicioId) {
-        return profesionalServicioService.getByProfesionalAndServicio(profId, servicioId);
+    @PatchMapping ("/{id}/estado")
+    public ResponseEntity<ProfesionalServicioResponseDTO> cambiarEstado(@PathVariable Long id){
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String uid = authentication.getName();
+        return ResponseEntity.ok(profesionalServicioService.cambiarEstado(id, uid));
     }
-    @PatchMapping("/{id}")
-    public ProfesionalServicioResponseDTO updateProfServicio (
-            @PathVariable Long id,
-            @RequestBody  ProfesionalServicioDTO profesionalServicioDTO){
-        return profesionalServicioService.updateProfServicio(id, profesionalServicioDTO);
-    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> eliminar(@PathVariable Long id) {
-        profesionalServicioService.eliminar(id);
-        return ResponseEntity.noContent().build(); // Devuelve HTTP 204 No Content
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String uid = authentication.getName();
+        profesionalServicioService.eliminar(id, uid);
+        return ResponseEntity.noContent().build();
     }
-@GetMapping
-    public List<ProfesionalServicioResponseDTO> getAll() {
 
-    return profesionalServicioService.getAll();
+    @GetMapping("/mis-asignaciones")
+    public ResponseEntity<List<ProfesionalServicioResponseDTO>> getMisAsignaciones() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String uid = authentication.getName();
+        return ResponseEntity.ok(profesionalServicioService.listarPorUid(uid));
+    }
 }
-}
-
-
-
-
-

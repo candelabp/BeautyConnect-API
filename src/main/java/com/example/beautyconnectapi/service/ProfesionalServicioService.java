@@ -6,25 +6,17 @@ import com.example.beautyconnectapi.model.dto.ProfesionalServicio.ProfesionalSer
 import java.util.List;
 
 public interface ProfesionalServicioService {
-    ProfesionalServicioResponseDTO saveProfServicio(ProfesionalServicioDTO profesionalServicioDto);
+    ProfesionalServicioResponseDTO saveProfServicio(ProfesionalServicioDTO profesionalServicioDto, String uid);
 
-    ProfesionalServicioResponseDTO getProfServicoById(Long id);
+    ProfesionalServicioResponseDTO updateProfServicio(Long id, ProfesionalServicioDTO profesionalServicioDto, String uid);
 
-    ProfesionalServicioResponseDTO updateProfServicio(Long id, ProfesionalServicioDTO profesionalServicioDto);
-
-    ProfesionalServicioResponseDTO cambiarEstado(Long id);
-
-  //  ProfesionalServicioResponseDTO getFechasDisponibles(Long profId, Long servicioId);
+    ProfesionalServicioResponseDTO cambiarEstado(Long id, String uid);
 
     List<ProfesionalServicioResponseDTO> getAllByServicioId(Long servicioId);
+
     List<ProfesionalServicioResponseDTO> getByProfesional(Long profId);
-    ProfesionalServicioResponseDTO getByProfesionalAndServicio(Long profesionalId, Long servicioId);
-    void eliminar (Long id);
-    List <ProfesionalServicioResponseDTO> getAll();
 
-   /* ProfesionalServicioResponseDTO update(Long profId);
+    void eliminar(Long id, String uid);
 
-    ProfesionalServicioResponseDTO asignarServicio(Long profId , Long servicioId);
-    ProfesionalServicioResponseDTO desasignarServicio(Long profId , Long servicioId);*/
-
+    List<ProfesionalServicioResponseDTO> listarPorUid(String uid);
 }

@@ -1,3 +1,4 @@
+
 package com.example.beautyconnectapi.controller;
 
 import com.example.beautyconnectapi.model.dto.centroDeEstetica.CentroDeEsteticaDTO;
@@ -6,6 +7,8 @@ import com.example.beautyconnectapi.model.enums.Estado;
 import com.example.beautyconnectapi.service.CentroDeEsteticaService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -21,34 +24,30 @@ public class CentroDeEsteticaController {
         this.centroDeEsteticaService = centroDeEsteticaService;
     }
 
-    // POST /api/centrodeestetica
     @PostMapping
     public ResponseEntity<CentroDeEsteticaResponseDTO> registrar(@Valid @RequestBody CentroDeEsteticaDTO dto) {
-        return ResponseEntity.ok(centroDeEsteticaService.registrar(dto));
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String uid = authentication.getName(); // UID from Firebase
+        return ResponseEntity.ok(centroDeEsteticaService.registrar(dto, uid));
     }
 
-    // GET /api/centrodeestetica
     @GetMapping
     public ResponseEntity<List<CentroDeEsteticaResponseDTO>> listar() {
         return ResponseEntity.ok(centroDeEsteticaService.listar());
     }
 
-    // GET /api/centrodeestetica/{id}
     @GetMapping("/{id}")
     public ResponseEntity<CentroDeEsteticaResponseDTO> getById(@PathVariable Long id) {
         return ResponseEntity.ok(centroDeEsteticaService.obtenerPorId(id));
     }
 
-    // PUT /api/centrodeestetica/update/{id}
     @PatchMapping("/update/{id}")
     public ResponseEntity<CentroDeEsteticaResponseDTO> actualizar(@PathVariable Long id, @RequestBody CentroDeEsteticaDTO dto) {
-        return ResponseEntity.ok(centroDeEsteticaService.actualizar(id, dto));
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String uid = authentication.getName();
+        return ResponseEntity.ok(centroDeEsteticaService.actualizar(id, dto, uid));
     }
 
-    // DELETE /api/centrodeestetica/{id}
-
-
-    // GET /api/centrodeestetica/listarEstado?estado=ACTIVO
     @GetMapping("/listarEstado/estado/{estado}")
     public ResponseEntity<List<CentroDeEsteticaResponseDTO>> listarPorEstado(@PathVariable Estado estado) {
         return ResponseEntity.ok(centroDeEsteticaService.listarPorEstado(estado));
@@ -58,15 +57,16 @@ public class CentroDeEsteticaController {
     public ResponseEntity<List<CentroDeEsteticaResponseDTO>> listarPorEstadoyActive(@PathVariable Estado estado, @PathVariable boolean active) {
         return ResponseEntity.ok(centroDeEsteticaService.listarPorEstadoyActive(estado, active));
     }
-    
-    // PUT /api/centrodeestetica/cambiarEstado?id=1&estado=ACTIVO
+
     @PutMapping("/cambiarEstado/centro/{id}/estado/{estado}")
     public ResponseEntity<CentroDeEsteticaResponseDTO> cambiarEstado(@PathVariable Long id, @PathVariable Estado estado) {
         return ResponseEntity.ok(centroDeEsteticaService.cambiarEstado(id, estado));
     }
 
-    @GetMapping("/mi-centro-id/{uid}")
-    public ResponseEntity<Map<String, Long>> getMiCentroId(@PathVariable String uid) {
+    @GetMapping("/mi-centro-id")
+    public ResponseEntity<Map<String, Long>> getMiCentroId() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String uid = authentication.getName();
         Long id = centroDeEsteticaService.obtenerIdPorUid(uid);
         return ResponseEntity.ok(Map.of("id", id));
     }
@@ -78,8 +78,8 @@ public class CentroDeEsteticaController {
 
     @PatchMapping("/activar_desactivar/{id}")
     public ResponseEntity<CentroDeEsteticaResponseDTO> activar_descativar(@PathVariable Long id) {
-        return ResponseEntity.ok(centroDeEsteticaService.activar_desactivar(id));
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String uid = authentication.getName();
+        return ResponseEntity.ok(centroDeEsteticaService.activar_desactivar(id, uid));
     }
 }
-
-

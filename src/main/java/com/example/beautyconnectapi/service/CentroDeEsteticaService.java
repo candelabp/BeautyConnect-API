@@ -8,14 +8,14 @@ import java.util.List;
 
 
 public interface CentroDeEsteticaService {
-    CentroDeEsteticaResponseDTO registrar(CentroDeEsteticaDTO dto);
+    CentroDeEsteticaResponseDTO registrar(CentroDeEsteticaDTO dto, String uid);
     List<CentroDeEsteticaResponseDTO> listar();
     List<CentroDeEsteticaResponseDTO> listarPorEstado(Estado estado);
     List<CentroDeEsteticaResponseDTO> listarPorEstadoyActive(Estado estado, boolean active);
     CentroDeEsteticaResponseDTO cambiarEstado(Long id, Estado nuevoEstado);
     CentroDeEsteticaResponseDTO obtenerPorId(Long id);
-    CentroDeEsteticaResponseDTO actualizar(Long id, CentroDeEsteticaDTO dto);
+    CentroDeEsteticaResponseDTO actualizar(Long id, CentroDeEsteticaDTO dto, String uid);
     CentroDeEsteticaResponseDTO obtenerPorPrestador(Long idPrestador);
     Long obtenerIdPorUid(String uid);
-    CentroDeEsteticaResponseDTO activar_desactivar(Long id);
+    CentroDeEsteticaResponseDTO activar_desactivar(Long id, String uid);
 }
