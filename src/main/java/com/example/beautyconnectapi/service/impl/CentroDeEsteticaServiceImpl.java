@@ -26,7 +26,7 @@ public class CentroDeEsteticaServiceImpl implements CentroDeEsteticaService {
     private final CentroDeEsteticaMapper centroDeEsteticaMapper;
     private final PrestadorDeServicioRepository prestadorDeServicioRepository;
 
-    private final EmailService emailService; // ✅ CAMBIO (antes EmailServiceImpl)
+    private final EmailService emailService;
 
     private final HorarioCentroRepository horarioCentroRepository;
     private final ServicioRepository servicioRepository;
@@ -37,7 +37,7 @@ public class CentroDeEsteticaServiceImpl implements CentroDeEsteticaService {
             CentroDeEsteticaRepository centroDeEsteticaRepository,
             CentroDeEsteticaMapper centroDeEsteticaMapper,
             PrestadorDeServicioRepository prestadorDeServicioRepository,
-            EmailService emailService, // ✅ CAMBIO (antes EmailServiceImpl)
+            EmailService emailService,
             HorarioCentroRepository horarioCentroRepository,
             ServicioRepository servicioRepository,
             ProfesionalRepository profesionalRepository,
