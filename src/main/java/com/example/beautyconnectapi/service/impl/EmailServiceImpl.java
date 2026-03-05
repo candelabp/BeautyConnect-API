@@ -1,73 +1,56 @@
 package com.example.beautyconnectapi.service.impl;
 
-import com.example.beautyconnectapi.exception.EmailSendException;
 import com.example.beautyconnectapi.service.EmailService;
-import com.sendgrid.Method;
-import com.sendgrid.Request;
-import com.sendgrid.Response;
-import com.sendgrid.SendGrid;
-import com.sendgrid.helpers.mail.Mail;
-import com.sendgrid.helpers.mail.objects.Content;
-import com.sendgrid.helpers.mail.objects.Email;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.annotation.Async;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestTemplate;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 
-import java.io.IOException;
+import java.util.HashMap;
 import java.util.Map;
 
-    @Service
-    public class EmailServiceImpl implements EmailService {
+@Service
+public class EmailServiceImpl implements EmailService {
 
-        private final TemplateEngine templateEngine;
-        private final String apiKey;
-        private final String from;
+    @Value("${RESEND_API_KEY}")
+    private String apiKey;
 
+    @Value("${MAIL_FROM}")
+    private String email;
 
-        public EmailServiceImpl(
-                TemplateEngine templateEngine,
-                @Value("${SENDGRID_API_KEY}") String apiKey,
-                @Value("${MAIL_FROM}") String from
-        ) {
-            this.templateEngine = templateEngine;
-            this.apiKey = apiKey;
-            this.from = from;
-        }
+    private final RestTemplate restTemplate = new RestTemplate();
+    private final TemplateEngine templateEngine;
 
-        @Override
-
-        @Async
-        public void enviarMailConTemplate(String destinatario, String asunto, String template, Map<String, Object> variables) {
-            try {
-                Context context = new Context();
-                context.setVariables(variables);
-                String html = templateEngine.process(template, context);
-
-                // Preparar email con SendGrid
-                Email fromEmail = new Email(from, "BeautyConnect");
-                Email toEmail = new Email(destinatario);
-                Content content = new Content("text/html", html);
-                Mail mail = new Mail(fromEmail, asunto, toEmail, content);
-
-                // Enviar
-                SendGrid sg = new SendGrid(apiKey);
-                Request request = new Request();
-                request.setMethod(Method.POST);
-                request.setEndpoint("mail/send");
-                request.setBody(mail.build());
-
-                Response response = sg.api(request);
-                if (response.getStatusCode() >= 400) {
-                    throw new EmailSendException("Error enviando mail: " + response.getStatusCode() + " - " + response.getBody());
-                }
-
-                System.out.println(" Mail enviado a " + destinatario);
-
-            } catch (IOException e) {
-                throw new EmailSendException("Error enviando mail con SendGrid", e);
-            }
-        }
+    public EmailServiceImpl(TemplateEngine templateEngine) {
+        this.templateEngine = templateEngine;
     }
+    @Override
+    public void enviarEmail(String destino, String asunto, String template, Map<String, Object> variables) {
+
+        String url = "https://api.resend.com/emails";
+
+        Context context = new Context();
+        context.setVariables(variables);
+
+        String htmlRenderizado = templateEngine.process(template, context);
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setBearerAuth(apiKey);
+
+        Map<String, Object> body = new HashMap<>();
+        body.put("from", "BeautyConnect <onboarding@resend.dev>"); //cambiar por dominio
+        body.put("to", email); //cambiar por destino
+        body.put("subject", asunto);
+        body.put("html", htmlRenderizado);
+
+        HttpEntity<Map<String, Object>> request =
+                new HttpEntity<>(body, headers);
+
+        restTemplate.postForEntity(url, request, String.class);
+    }
+}

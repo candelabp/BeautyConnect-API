@@ -106,7 +106,7 @@ public class CentroDeEsteticaServiceImpl implements CentroDeEsteticaService {
             variables.put("nombrePrestador", centroDeEstetica.getPrestadorDeServicio().getNombre());
             variables.put("nombreCentro", centroDeEstetica.getNombre());
 
-            emailService.enviarMailConTemplate(
+            emailService.enviarEmail(
                     centroDeEstetica.getPrestadorDeServicio().getUsuario().getMail(),
                     "¡Tu centro ha sido aprobado! - BeautyConnect",
                     "email/centroAprobado",
@@ -121,7 +121,7 @@ public class CentroDeEsteticaServiceImpl implements CentroDeEsteticaService {
             variables.put("nombrePrestador", centroDeEstetica.getPrestadorDeServicio().getNombre());
             variables.put("nombreCentro", centroDeEstetica.getNombre());
 
-            emailService.enviarMailConTemplate(
+            emailService.enviarEmail(
                     centroDeEstetica.getPrestadorDeServicio().getUsuario().getMail(),
                     "Centro rechazado en BeautyConnect",
                     "email/centroRechazado",

@@ -81,7 +81,7 @@ public class TurnoServiceImpl implements TurnoService {
                 "linkCentro", "https://beauty-connect.vercel.app/misTurnos"
         );
 
-        emailService.enviarMailConTemplate(
+        emailService.enviarEmail(
                 turno.getCliente().getUsuario().getMail(),
                 "Turno agendado",
                 "email/turnoAgendado",
@@ -127,7 +127,7 @@ public class TurnoServiceImpl implements TurnoService {
                     "hora", turno.getHora().toString()
             );
 
-            emailService.enviarMailConTemplate(
+            emailService.enviarEmail(
                     turno.getCliente().getUsuario().getMail(),
                     "Turno cancelado",
                     "email/turnoCancelado",
